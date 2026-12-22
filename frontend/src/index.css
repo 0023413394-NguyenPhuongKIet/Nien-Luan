@@ -1,0 +1,39 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer components {
+  .markdown-body {
+    @apply text-slate-700 leading-relaxed space-y-4;
+  }
+  .markdown-body h1 {
+    @apply text-2xl font-bold text-ocean-900 mt-6 mb-3;
+  }
+  .markdown-body h2 {
+    @apply text-xl font-bold text-ocean-800 mt-5 mb-2 border-b border-ocean-100 pb-1;
+  }
+  .markdown-body h3 {
+    @apply text-lg font-semibold text-ocean-700 mt-4 mb-2;
+  }
+  .markdown-body ul {
+    @apply list-disc pl-6 space-y-1;
+  }
+  .markdown-body ol {
+    @apply list-decimal pl-6 space-y-1;
+  }
+  .markdown-body code {
+    @apply bg-ocean-50 text-ocean-800 px-1.5 py-0.5 rounded text-sm font-mono border border-ocean-100;
+  }
+  .markdown-body pre {
+    @apply bg-slate-900 text-slate-100 p-4 rounded-xl overflow-x-auto text-sm leading-relaxed my-3;
+  }
+  .markdown-body pre code {
+    @apply bg-transparent text-inherit p-0 border-0;
+  }
+  .markdown-body blockquote {
+    @apply border-l-4 border-ocean-500 bg-ocean-50/60 pl-4 py-2 italic text-slate-600 rounded-r;
+  }
+  .markdown-body a {
+    @apply text-ocean-600 underline hover:text-ocean-700;
+  }
+}
