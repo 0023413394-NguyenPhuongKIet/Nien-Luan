@@ -204,7 +204,66 @@ router.get('/reports', async (_req, res, next) => {
         reporter: { select: { id: true, fullName: true, email: true } },
       },
     });
-    res.json({ success: true, data: reports });
+
+    const postIds = reports
+      .filter((r) => r.targetType === 'POST')
+      .map((r) => r.targetId);
+    const commentIds = reports
+      .filter((r) => r.targetType === 'COMMENT')
+      .map((r) => r.targetId);
+    const docIds = reports
+      .filter((r) => r.targetType === 'DOCUMENT')
+      .map((r) => r.targetId);
+
+    const [posts, comments, docs] = await Promise.all([
+      postIds.length
+        ? prisma.post.findMany({
+            where: { id: { in: postIds } },
+            select: { id: true, title: true, slug: true },
+          })
+        : Promise.resolve([]),
+      commentIds.length
+        ? prisma.comment.findMany({
+            where: { id: { in: commentIds } },
+            select: {
+              id: true,
+              post: { select: { title: true, slug: true } },
+            },
+          })
+        : Promise.resolve([]),
+      docIds.length
+        ? prisma.document.findMany({
+            where: { id: { in: docIds } },
+            select: { id: true, title: true },
+          })
+        : Promise.resolve([]),
+    ]);
+
+    const postMap = new Map(posts.map((p) => [p.id, p]));
+    const commentMap = new Map(comments.map((c) => [c.id, c]));
+    const docMap = new Map(docs.map((d) => [d.id, d]));
+
+    const enriched = reports.map((r) => {
+      let target: { title: string; url: string } | null = null;
+      if (r.targetType === 'POST') {
+        const p = postMap.get(r.targetId);
+        if (p) target = { title: p.title, url: `/posts/${p.slug}` };
+      } else if (r.targetType === 'COMMENT') {
+        const c = commentMap.get(r.targetId);
+        if (c?.post) {
+          target = {
+            title: `Bình luận trong: ${c.post.title}`,
+            url: `/posts/${c.post.slug}`,
+          };
+        }
+      } else if (r.targetType === 'DOCUMENT') {
+        const d = docMap.get(r.targetId);
+        if (d) target = { title: `Tài liệu: ${d.title}`, url: '/documents' };
+      }
+      return { ...r, target };
+    });
+
+    res.json({ success: true, data: enriched });
   } catch (err) {
     next(err);
   }

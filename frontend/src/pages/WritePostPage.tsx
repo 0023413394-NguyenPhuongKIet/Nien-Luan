@@ -5,10 +5,12 @@ import remarkGfm from 'remark-gfm';
 import { Eye, Edit3, Send, ImagePlus, X } from 'lucide-react';
 import { api, BACKEND_ORIGIN } from '../api/client';
 import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
 import { Category, PostType } from '../types';
 
 export function WritePostPage() {
   const { user } = useAuth();
+  const { showToast } = useToast();
   const navigate = useNavigate();
   const { slug } = useParams<{ slug?: string }>();
   const isEditing = Boolean(slug);
@@ -48,7 +50,7 @@ export function WritePostPage() {
           const isPrivileged =
             user.role === 'ADMIN' || user.role === 'LECTURER';
           if (p.author.id !== user.id && !isPrivileged) {
-            alert('Bạn không có quyền chỉnh sửa bài viết này');
+            showToast('Bạn không có quyền chỉnh sửa bài viết này', 'error');
             navigate(`/posts/${slug}`);
             return;
           }
@@ -119,6 +121,7 @@ export function WritePostPage() {
           tags,
           images: finalImages,
         });
+        showToast('Đã cập nhật bài viết thành công');
         navigate(`/posts/${slug}`);
         return;
       }
@@ -135,11 +138,12 @@ export function WritePostPage() {
 
       const created = res.data.data;
       if (created.status === 'PENDING') {
-        alert(
-          'Bài viết của bạn đã được gửi thành công và đang chờ Admin phê duyệt trước khi hiển thị công khai!'
+        showToast(
+          'Bài viết của bạn đã được gửi thành công và đang chờ Admin phê duyệt!'
         );
         navigate('/');
       } else {
+        showToast('Đã đăng bài viết thành công');
         navigate(`/posts/${created.slug}`);
       }
     } catch (err: any) {
@@ -147,11 +151,11 @@ export function WritePostPage() {
       const details = Array.isArray(data?.errors)
         ? data.errors.map((x: any) => x.message).join('. ')
         : '';
-      setError(
-        details
-          ? `${data?.message || 'Lỗi'}: ${details}`
-          : data?.message || 'Lưu bài viết thất bại. Kiểm tra lại dữ liệu.'
-      );
+      const msg = details
+        ? `${data?.message || 'Lỗi'}: ${details}`
+        : data?.message || 'Lưu bài viết thất bại. Kiểm tra lại dữ liệu.';
+      setError(msg);
+      showToast(msg, 'error');
     } finally {
       setSubmitting(false);
     }

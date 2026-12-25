@@ -38,6 +38,7 @@ import {
 } from 'recharts';
 import { api } from '../api/client';
 import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
 import { RoleBadge } from '../components/RoleBadge';
 import { ContentStatus, UserRole } from '../types';
 
@@ -52,6 +53,7 @@ type TabKey =
 
 export function AdminPage() {
   const { user, logout } = useAuth();
+  const { showToast } = useToast();
   const navigate = useNavigate();
 
   const [tab, setTab] = useState<TabKey>('overview');
@@ -146,8 +148,17 @@ export function AdminPage() {
       setPosts((prev) =>
         prev.map((p) => (p.id === id ? { ...p, ...payload } : p))
       );
+      if (payload.status === 'PUBLISHED') {
+        showToast('Đã phê duyệt bài viết thành công');
+      } else if (payload.status === 'REJECTED') {
+        showToast('Đã từ chối bài viết', 'info');
+      } else if (typeof payload.isPinned === 'boolean') {
+        showToast(payload.isPinned ? 'Đã ghim bài viết' : 'Đã bỏ ghim bài viết');
+      } else {
+        showToast('Cập nhật bài viết thành công');
+      }
     } catch (err: any) {
-      alert(err?.response?.data?.message || 'Thao tác thất bại');
+      showToast(err?.response?.data?.message || 'Thao tác thất bại', 'error');
     }
   };
 
@@ -156,8 +167,9 @@ export function AdminPage() {
     try {
       await api.delete(`/posts/${id}`);
       setPosts((prev) => prev.filter((p) => p.id !== id));
+      showToast('Đã xóa bài viết thành công');
     } catch (err: any) {
-      alert(err?.response?.data?.message || 'Xóa thất bại');
+      showToast(err?.response?.data?.message || 'Xóa thất bại', 'error');
     }
   };
 
@@ -170,8 +182,12 @@ export function AdminPage() {
       setUsersList((prev) =>
         prev.map((u) => (u.id === id ? { ...u, ...res.data.data } : u))
       );
+      showToast('Đã cập nhật thông tin tài khoản');
     } catch (err: any) {
-      alert(err?.response?.data?.message || 'Không thể cập nhật tài khoản');
+      showToast(
+        err?.response?.data?.message || 'Không thể cập nhật tài khoản',
+        'error'
+      );
     }
   };
 
@@ -179,8 +195,12 @@ export function AdminPage() {
     try {
       await api.patch(`/documents/${id}/moderate`, { status });
       setDocs((prev) => prev.map((d) => (d.id === id ? { ...d, status } : d)));
+      showToast(
+        status === 'PUBLISHED' ? 'Đã duyệt tài liệu thành công' : 'Đã từ chối tài liệu',
+        status === 'PUBLISHED' ? 'success' : 'info'
+      );
     } catch (err: any) {
-      alert(err?.response?.data?.message || 'Thao tác thất bại');
+      showToast(err?.response?.data?.message || 'Thao tác thất bại', 'error');
     }
   };
 
@@ -193,8 +213,14 @@ export function AdminPage() {
       setReports((prev) =>
         prev.map((r) => (r.id === id ? { ...r, status } : r))
       );
+      showToast(
+        status === 'RESOLVED'
+          ? 'Đã đánh dấu xử lý báo cáo vi phạm'
+          : 'Đã bỏ qua báo cáo vi phạm',
+        status === 'RESOLVED' ? 'success' : 'info'
+      );
     } catch (err: any) {
-      alert(err?.response?.data?.message || 'Thao tác thất bại');
+      showToast(err?.response?.data?.message || 'Thao tác thất bại', 'error');
     }
   };
 
@@ -209,8 +235,12 @@ export function AdminPage() {
       a.click();
       a.remove();
       window.URL.revokeObjectURL(blobUrl);
+      showToast('Đã tải xuống file Excel thành công');
     } catch (err: any) {
-      alert(err?.response?.data?.message || 'Không thể tải file Excel');
+      showToast(
+        err?.response?.data?.message || 'Không thể tải file Excel',
+        'error'
+      );
     }
   };
 
@@ -228,8 +258,12 @@ export function AdminPage() {
       setImportResult(res.data.data);
       setExcelFile(null);
       loadAll();
+      showToast('Import tài khoản từ Excel thành công');
     } catch (err: any) {
-      alert(err?.response?.data?.message || 'Import Excel thất bại');
+      showToast(
+        err?.response?.data?.message || 'Import Excel thất bại',
+        'error'
+      );
     } finally {
       setImporting(false);
     }
@@ -1154,8 +1188,8 @@ export function AdminPage() {
                     key={r.id}
                     className="p-4 rounded-2xl border border-ocean-100 flex flex-wrap items-center justify-between gap-3"
                   >
-                    <div>
-                      <div className="flex items-center gap-2 text-xs mb-1">
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <div className="flex flex-wrap items-center gap-2 text-xs">
                         <span className="px-2 py-0.5 rounded-full bg-ocean-100 text-ocean-800 font-semibold">
                           {r.targetType}
                         </span>
@@ -1167,6 +1201,23 @@ export function AdminPage() {
                         </span>
                       </div>
                       <p className="text-sm text-slate-700">{r.reason}</p>
+                      {r.target ? (
+                        <Link
+                          to={r.target.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 text-xs font-semibold text-ocean-700 hover:text-ocean-900 hover:underline pt-0.5"
+                        >
+                          <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                          <span className="truncate max-w-md">
+                            Xem nội dung bị báo cáo: {r.target.title}
+                          </span>
+                        </Link>
+                      ) : (
+                        <p className="text-xs italic text-slate-400">
+                          Nội dung bị báo cáo không còn tồn tại hoặc đã bị xóa
+                        </p>
+                      )}
                     </div>
 
                     <div className="flex items-center gap-2">

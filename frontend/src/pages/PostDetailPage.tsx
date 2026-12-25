@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { api } from '../api/client';
 import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
 import { CommentItem, PostItem } from '../types';
 import { RoleBadge } from '../components/RoleBadge';
 import { ImageGallery } from '../components/ImageGallery';
@@ -25,6 +26,7 @@ import { ImageGallery } from '../components/ImageGallery';
 export function PostDetailPage() {
   const { slug } = useParams<{ slug: string }>();
   const { user } = useAuth();
+  const { showToast } = useToast();
   const navigate = useNavigate();
 
   const [post, setPost] = useState<PostItem | null>(null);
@@ -48,7 +50,7 @@ export function PostDetailPage() {
       const res = await api.post('/ai/post-summary', { postId: post.id });
       setAiSummary(res.data.data);
     } catch {
-      alert('Vui lòng đăng nhập để sử dụng Tóm tắt AI.');
+      showToast('Vui lòng đăng nhập để sử dụng Tóm tắt AI.', 'error');
     } finally {
       setLoadingSummary(false);
     }
@@ -115,6 +117,12 @@ export function PostDetailPage() {
       });
       setCommentText('');
       setReplyTo(null);
+      showToast('Đã đăng bình luận thành công');
+    } catch (err: any) {
+      showToast(
+        err?.response?.data?.message || 'Không thể gửi bình luận',
+        'error'
+      );
     } finally {
       setSubmitting(false);
     }
@@ -125,8 +133,12 @@ export function PostDetailPage() {
     try {
       await api.patch(`/posts/${post.id}/accept-answer`, { commentId });
       setPost({ ...post, acceptedCommentId: commentId });
+      showToast('Đã chọn câu trả lời hay nhất (Best Answer)');
     } catch (err: any) {
-      alert(err?.response?.data?.message || 'Không thể chọn Best Answer');
+      showToast(
+        err?.response?.data?.message || 'Không thể chọn Best Answer',
+        'error'
+      );
     }
   };
 
@@ -135,9 +147,13 @@ export function PostDetailPage() {
       return;
     try {
       await api.delete(`/posts/${post.id}`);
+      showToast('Đã xóa bài viết thành công');
       navigate('/');
     } catch (err: any) {
-      alert(err?.response?.data?.message || 'Không thể xóa bài viết');
+      showToast(
+        err?.response?.data?.message || 'Không thể xóa bài viết',
+        'error'
+      );
     }
   };
 
@@ -152,9 +168,12 @@ export function PostDetailPage() {
       });
       setShowReport(false);
       setReportReason('');
-      alert('Đã gửi báo cáo vi phạm đến quản trị viên.');
+      showToast('Đã gửi báo cáo vi phạm đến quản trị viên.');
     } catch (err: any) {
-      alert(err?.response?.data?.message || 'Gửi báo cáo thất bại');
+      showToast(
+        err?.response?.data?.message || 'Gửi báo cáo thất bại',
+        'error'
+      );
     }
   };
 

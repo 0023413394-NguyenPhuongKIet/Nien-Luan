@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { api, API_BASE_URL } from '../api/client';
 import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
 import { Category, DocumentItem } from '../types';
 import { RoleBadge } from '../components/RoleBadge';
 
@@ -20,6 +21,7 @@ function formatBytes(bytes: number): string {
 
 export function DocumentsPage() {
   const { user } = useAuth();
+  const { showToast } = useToast();
   const [docs, setDocs] = useState<DocumentItem[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [search, setSearch] = useState('');
@@ -146,14 +148,19 @@ export function DocumentsPage() {
       setDescription('');
       setFile(null);
       if (status === 'PENDING') {
-        alert('Tải lên thành công! Tài liệu của sinh viên đang chờ Giảng viên/Admin duyệt.');
+        showToast(
+          'Tải lên thành công! Tài liệu của sinh viên đang chờ Giảng viên/Admin duyệt.'
+        );
       } else {
+        showToast('Tải lên tài liệu thành công!');
         fetchDocs();
       }
     } catch (err: any) {
-      setUploadMsg(
-        err?.response?.data?.message || 'Upload thất bại. Kiểm tra định dạng/dung lượng file.'
-      );
+      const msg =
+        err?.response?.data?.message ||
+        'Upload thất bại. Kiểm tra định dạng/dung lượng file.';
+      setUploadMsg(msg);
+      showToast(msg, 'error');
     } finally {
       setUploading(false);
     }
