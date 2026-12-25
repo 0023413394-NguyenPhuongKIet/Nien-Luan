@@ -178,33 +178,46 @@ router.post('/ask', async (req, res, next) => {
       return;
     }
 
-    // 2. Tìm kiếm trong Kho tri thức 500+ câu hỏi (pg_trgm similarity)
+    // 2. Tìm kiếm trong Kho tri thức 500+ câu hỏi (pg_trgm similarity, có fallback ILIKE)
     // Dùng ngưỡng 0.45 cho câu dài, hoặc khớp chính xác từ khóa ngắn trong question/answer
     const isShortQuery = question.split(/\s+/).length <= 3;
-    const matches = await prisma.$queryRaw<
-      Array<{
-        id: string;
-        category: string;
-        question: string;
-        answer: string;
-        source: string;
-        sim: number;
-      }>
-    >`
-      SELECT id, category, question, answer, source,
-             similarity(LOWER(question), LOWER(${question})) AS sim
-      FROM ai_knowledge_base
-      WHERE similarity(LOWER(question), LOWER(${question})) >= ${isShortQuery ? 0.5 : 0.45}
-         OR (
-           ${isShortQuery} = true
-           AND (
-             LOWER(question) LIKE '%' || LOWER(${question}) || '%'
-             OR LOWER(answer) LIKE '%' || LOWER(${question}) || '%'
+    let matches: Array<{
+      id: string;
+      category: string;
+      question: string;
+      answer: string;
+      source: string;
+      sim: number;
+    }> = [];
+
+    try {
+      matches = await prisma.$queryRaw`
+        SELECT id, category, question, answer, source,
+               similarity(LOWER(question), LOWER(${question})) AS sim
+        FROM ai_knowledge_base
+        WHERE similarity(LOWER(question), LOWER(${question})) >= ${isShortQuery ? 0.5 : 0.45}
+           OR (
+             ${isShortQuery} = true
+             AND (
+               LOWER(question) LIKE '%' || LOWER(${question}) || '%'
+               OR LOWER(answer) LIKE '%' || LOWER(${question}) || '%'
+             )
            )
-         )
-      ORDER BY sim DESC, LENGTH(question) ASC
-      LIMIT 1
-    `;
+        ORDER BY sim DESC, LENGTH(question) ASC
+        LIMIT 1
+      `;
+    } catch (pgTrgmErr) {
+      console.warn('[pg_trgm fallback to ILIKE]', pgTrgmErr);
+      matches = await prisma.$queryRaw`
+        SELECT id, category, question, answer, source,
+               CASE WHEN LOWER(question) LIKE '%' || LOWER(${question}) || '%' THEN 0.7 ELSE 0.5 END AS sim
+        FROM ai_knowledge_base
+        WHERE LOWER(question) LIKE '%' || LOWER(${question}) || '%'
+           OR LOWER(answer) LIKE '%' || LOWER(${question}) || '%'
+        ORDER BY sim DESC, LENGTH(question) ASC
+        LIMIT 1
+      `;
+    }
 
     if (matches.length > 0) {
       const hit = matches[0];
