@@ -40,6 +40,10 @@ import { api } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { RoleBadge } from '../components/RoleBadge';
+import {
+  DocumentPreviewModal,
+  PreviewableDocument,
+} from '../components/DocumentPreviewModal';
 import { ContentStatus, UserRole } from '../types';
 
 type TabKey =
@@ -68,6 +72,7 @@ export function AdminPage() {
   const [userRoleFilter, setUserRoleFilter] = useState('');
 
   const [docs, setDocs] = useState<any[]>([]);
+  const [previewDoc, setPreviewDoc] = useState<PreviewableDocument | null>(null);
   const [reports, setReports] = useState<any[]>([]);
   const [analytics, setAnalytics] = useState<any>(null);
   const [loading, setLoading] = useState(true);
@@ -1131,7 +1136,15 @@ export function AdminPage() {
                   {docs.map((d) => (
                     <tr key={d.id} className="hover:bg-ocean-50/30">
                       <td className="px-3 py-3 font-semibold text-slate-800">
-                        {d.title}
+                        <button
+                          type="button"
+                          onClick={() => setPreviewDoc(d)}
+                          className="text-left text-ocean-700 hover:text-ocean-900 hover:underline inline-flex items-center gap-1.5"
+                          title="Bấm để xem trước nội dung tài liệu"
+                        >
+                          <span>{d.title}</span>
+                          <ExternalLink className="w-3.5 h-3.5 shrink-0 opacity-70" />
+                        </button>
                       </td>
                       <td className="px-3 py-3 text-xs">
                         {d.uploader?.fullName}
@@ -1250,6 +1263,11 @@ export function AdminPage() {
           )}
         </main>
       </div>
+
+      <DocumentPreviewModal
+        doc={previewDoc}
+        onClose={() => setPreviewDoc(null)}
+      />
     </div>
   );
 }

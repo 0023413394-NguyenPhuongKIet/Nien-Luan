@@ -12,6 +12,7 @@ import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { Category, DocumentItem } from '../types';
 import { RoleBadge } from '../components/RoleBadge';
+import { DocumentPreviewModal } from '../components/DocumentPreviewModal';
 
 function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
@@ -37,69 +38,6 @@ export function DocumentsPage() {
   const [uploading, setUploading] = useState(false);
 
   const [previewDoc, setPreviewDoc] = useState<DocumentItem | null>(null);
-  const [previewText, setPreviewText] = useState<string>('');
-  const [previewHtml, setPreviewHtml] = useState<string>('');
-  const [previewBlobUrl, setPreviewBlobUrl] = useState<string>('');
-  const [previewError, setPreviewError] = useState<string>('');
-  const [loadingPreview, setLoadingPreview] = useState(false);
-
-  const closePreview = () => {
-    if (previewBlobUrl) {
-      URL.revokeObjectURL(previewBlobUrl);
-    }
-    setPreviewDoc(null);
-    setPreviewBlobUrl('');
-    setPreviewText('');
-    setPreviewHtml('');
-    setPreviewError('');
-  };
-
-  const openPreview = async (doc: DocumentItem) => {
-    if (previewBlobUrl) URL.revokeObjectURL(previewBlobUrl);
-    setPreviewDoc(doc);
-    setPreviewText('');
-    setPreviewHtml('');
-    setPreviewBlobUrl('');
-    setPreviewError('');
-
-    const ext = doc.fileType.toLowerCase();
-    if (ext === 'pdf') {
-      setLoadingPreview(true);
-      try {
-        const res = await fetch(`${API_BASE_URL}/documents/${doc.id}/preview`);
-        if (!res.ok) throw new Error('Không thể tải file xem trước');
-        const blob = await res.blob();
-        const pdfBlob = new Blob([blob], { type: 'application/pdf' });
-        setPreviewBlobUrl(URL.createObjectURL(pdfBlob));
-      } catch {
-        setPreviewError('Không thể tải file PDF xem trước. Vui lòng thử tải xuống.');
-      } finally {
-        setLoadingPreview(false);
-      }
-    } else if (ext === 'docx') {
-      setLoadingPreview(true);
-      try {
-        const res = await api.get(`/documents/${doc.id}/preview-docx`);
-        setPreviewHtml(res.data.data.html || '<p>Tài liệu trống.</p>');
-      } catch {
-        setPreviewError('Không thể đọc nội dung file DOCX. Vui lòng thử tải xuống.');
-      } finally {
-        setLoadingPreview(false);
-      }
-    } else if (ext === 'txt' || ext === 'md') {
-      setLoadingPreview(true);
-      try {
-        const res = await fetch(`${API_BASE_URL}/documents/${doc.id}/preview`);
-        if (!res.ok) throw new Error('Không thể tải nội dung');
-        const text = await res.text();
-        setPreviewText(text);
-      } catch {
-        setPreviewError('Không thể tải nội dung xem trước.');
-      } finally {
-        setLoadingPreview(false);
-      }
-    }
-  };
 
   const fetchDocs = () => {
     setLoading(true);
@@ -286,7 +224,7 @@ export function DocumentsPage() {
                 <div className="flex gap-2">
                   <button
                     type="button"
-                    onClick={() => openPreview(doc)}
+                    onClick={() => setPreviewDoc(doc)}
                     className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded-xl bg-ocean-50 hover:bg-ocean-100 text-ocean-700 border border-ocean-200 text-sm font-semibold transition"
                   >
                     <Eye className="w-4 h-4" />
@@ -307,116 +245,10 @@ export function DocumentsPage() {
       )}
 
       {/* Modal Xem trước tài liệu */}
-      {previewDoc && (
-        <div
-          className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4"
-          onClick={closePreview}
-        >
-          <div
-            className="bg-white rounded-3xl max-w-4xl w-full h-[85vh] flex flex-col overflow-hidden shadow-2xl border border-ocean-100"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="bg-ocean-600 text-white px-6 py-4 flex items-center justify-between gap-3 shrink-0">
-              <div className="min-w-0">
-                <h3 className="font-bold truncate">{previewDoc.title}</h3>
-                <p className="text-xs text-ocean-100 truncate">
-                  {previewDoc.fileName} • {formatBytes(previewDoc.fileSizeBytes)}
-                </p>
-              </div>
-              <div className="flex items-center gap-2 shrink-0">
-                <a
-                  href={`${API_BASE_URL}/documents/${previewDoc.id}/download`}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white text-ocean-700 text-xs font-semibold hover:bg-ocean-50"
-                >
-                  <Download className="w-3.5 h-3.5" />
-                  Tải xuống
-                </a>
-                <button
-                  onClick={closePreview}
-                  className="p-1.5 rounded-xl hover:bg-ocean-700 transition"
-                >
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
-            </div>
-
-            <div className="flex-1 bg-slate-50 overflow-auto">
-              {previewDoc.fileType.toLowerCase() === 'pdf' ? (
-                loadingPreview ? (
-                  <div className="h-full flex items-center justify-center text-sm text-ocean-700">
-                    Đang tải tài liệu PDF...
-                  </div>
-                ) : previewError ? (
-                  <div className="h-full flex flex-col items-center justify-center p-8 text-center space-y-3">
-                    <p className="text-sm text-red-600 font-medium">{previewError}</p>
-                    <a
-                      href={`${API_BASE_URL}/documents/${previewDoc.id}/download`}
-                      className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-ocean-600 text-white text-sm font-semibold hover:bg-ocean-700"
-                    >
-                      <Download className="w-4 h-4" />
-                      Tải xuống ngay
-                    </a>
-                  </div>
-                ) : (
-                  <iframe
-                    src={previewBlobUrl}
-                    title={previewDoc.title}
-                    className="w-full h-full border-0"
-                  />
-                )
-              ) : previewDoc.fileType.toLowerCase() === 'docx' ? (
-                <div className="p-6">
-                  {loadingPreview ? (
-                    <p className="text-sm text-ocean-700 text-center py-10">
-                      Đang đọc nội dung tài liệu Word (.docx)...
-                    </p>
-                  ) : previewError ? (
-                    <p className="text-sm text-red-600 text-center py-10">
-                      {previewError}
-                    </p>
-                  ) : (
-                    <div
-                      className="bg-white p-8 rounded-2xl border border-ocean-100 shadow-sm markdown-body max-w-none"
-                      dangerouslySetInnerHTML={{ __html: previewHtml }}
-                    />
-                  )}
-                </div>
-              ) : previewDoc.fileType.toLowerCase() === 'txt' ||
-                previewDoc.fileType.toLowerCase() === 'md' ? (
-                <div className="p-6">
-                  {loadingPreview ? (
-                    <p className="text-sm text-slate-500">Đang tải nội dung...</p>
-                  ) : previewError ? (
-                    <p className="text-sm text-red-600">{previewError}</p>
-                  ) : (
-                    <pre className="whitespace-pre-wrap text-sm text-slate-800 font-mono bg-white p-5 rounded-2xl border border-ocean-100">
-                      {previewText}
-                    </pre>
-                  )}
-                </div>
-              ) : (
-                <div className="h-full flex flex-col items-center justify-center p-8 text-center space-y-3">
-                  <FileText className="w-12 h-12 text-ocean-400" />
-                  <p className="font-semibold text-slate-700">
-                    Trình duyệt không hỗ trợ xem trực tiếp định dạng .
-                    {previewDoc.fileType.toUpperCase()}
-                  </p>
-                  <p className="text-xs text-slate-500">
-                    Vui lòng tải xuống để mở bằng Microsoft Office hoặc phần mềm giải nén.
-                  </p>
-                  <a
-                    href={`${API_BASE_URL}/documents/${previewDoc.id}/download`}
-                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-ocean-600 text-white text-sm font-semibold hover:bg-ocean-700"
-                  >
-                    <Download className="w-4 h-4" />
-                    Tải xuống ngay
-                  </a>
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
+      <DocumentPreviewModal
+        doc={previewDoc}
+        onClose={() => setPreviewDoc(null)}
+      />
 
       {/* Modal Upload tài liệu */}
       {showUpload && (
