@@ -83,7 +83,64 @@ async function main() {
     },
   });
 
-  // 2. Lấy danh sách chuyên mục & tags
+  // 2. Đảm bảo danh sách chuyên mục & tags mẫu luôn tồn tại
+  const defaultCategories = [
+    {
+      name: 'Lập trình Web & Mobile',
+      slug: 'lap-trinh-web-mobile',
+      description: 'Frontend, Backend, React, Node.js, Flutter, REST API',
+    },
+    {
+      name: 'Cơ sở dữ liệu & Hệ thống',
+      slug: 'co-so-du-lieu-he-thong',
+      description: 'PostgreSQL, SQL Server, Docker, Linux, DevOps',
+    },
+    {
+      name: 'Trí tuệ nhân tạo & Dữ liệu',
+      slug: 'tri-tue-nhan-tao-du-lieu',
+      description: 'Machine Learning, Deep Learning, Data Science, Python',
+    },
+    {
+      name: 'An toàn thông tin & Mạng',
+      slug: 'an-toan-thong-tin-mang',
+      description: 'Mạng máy tính, Bảo mật web, Pentest, Cryptography',
+    },
+    {
+      name: 'Đồ án & Kinh nghiệm học tập',
+      slug: 'do-an-kinh-nghiem',
+      description: 'Chia sẻ kinh nghiệm làm niên luận, thực tập, phỏng vấn IT',
+    },
+  ];
+
+  for (const cat of defaultCategories) {
+    await prisma.category.upsert({
+      where: { slug: cat.slug },
+      update: {},
+      create: cat,
+    });
+  }
+
+  const defaultTags = [
+    { name: 'ReactJS', slug: 'reactjs' },
+    { name: 'TypeScript', slug: 'typescript' },
+    { name: 'NodeJS', slug: 'nodejs' },
+    { name: 'PostgreSQL', slug: 'postgresql' },
+    { name: 'Docker', slug: 'docker' },
+    { name: 'Python', slug: 'python' },
+    { name: 'Java', slug: 'java' },
+    { name: 'Git', slug: 'git' },
+    { name: 'Algorithm', slug: 'algorithm' },
+    { name: 'Interview', slug: 'interview' },
+  ];
+
+  for (const t of defaultTags) {
+    await prisma.tag.upsert({
+      where: { slug: t.slug },
+      update: {},
+      create: t,
+    });
+  }
+
   const categories = await prisma.category.findMany();
   const catMap = new Map(categories.map((c) => [c.slug, c.id]));
 
@@ -206,7 +263,9 @@ async function main() {
   for (const item of samplePosts) {
     const post = await prisma.post.upsert({
       where: { slug: item.slug },
-      update: {},
+      update: {
+        categoryId: item.categoryId,
+      },
       create: {
         title: item.title,
         slug: item.slug,
